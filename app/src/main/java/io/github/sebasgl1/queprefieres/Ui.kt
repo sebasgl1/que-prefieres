@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -299,18 +298,20 @@ fun PassCover(name: String, label: String, color: Int) {
 @Composable
 fun TraitBar(t: Trait, level: Double) {
     val x by animateFloatAsState(level.toFloat(), tween(900), label = "rasgo")
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).semantics { contentDescription = "${t.name(level > 0)}, ${Math.round(kotlin.math.abs(level) * 100)} %" }, verticalAlignment = Alignment.CenterVertically) {
-        Text(t.lo, Modifier.width(98.dp), fontSize = 13.sp, fontWeight = if (level < 0) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-        Canvas(Modifier.weight(1f).height(22.dp).padding(horizontal = 6.dp)) {
-            val r = 9.dp.toPx()
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics { contentDescription = "${t.name(level > 0)}, ${Math.round(kotlin.math.abs(level) * 100)} %" }) {
+        Row {
+            Text(t.lo, Modifier.weight(1f), fontSize = 14.sp, fontWeight = if (level < 0) FontWeight.Bold else FontWeight.Normal)
+            Text(t.hi, fontSize = 14.sp, fontWeight = if (level > 0) FontWeight.Bold else FontWeight.Normal)
+        }
+        Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+            val r = 10.dp.toPx()
             val y = size.height / 2
             val mid = size.width / 2
-            drawLine(Shade, Offset(r, y), Offset(size.width - r, y), 9.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
             val px = mid + x * (mid - r)
-            drawLine(if (x > 0) ColorA else ColorB, Offset(mid, y), Offset(px, y), 9.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Shade, Offset(r, y), Offset(size.width - r, y), 10.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(if (x > 0) ColorA else ColorB, Offset(mid, y), Offset(px, y), 10.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
             drawCircle(Ink, r, Offset(px, y))
         }
-        Text(t.hi, Modifier.width(76.dp), fontSize = 13.sp, fontWeight = if (level > 0) FontWeight.Bold else FontWeight.Normal, maxLines = 1, textAlign = TextAlign.End)
     }
 }
 

@@ -188,7 +188,7 @@ fun PlayScreen(game: Game) {
         Halves(
             game.optionA(), game.optionB(), Modifier.weight(1f).fillMaxWidth(),
             onA = if (canVote) ({ tap('A') }) else null, onB = if (canVote) ({ tap('B') }) else null,
-            look = if (!showResult || a == b) null else if (a > b) -1f else 1f, wow = showResult && total > 1 && (a == 0 || b == 0),
+            look = if (!showResult || a == b) null else if (a > b) -1f else 1f, wow = showResult && total > 1 && (a == 0 || b == 0), small = showResult || named,
             corner = if (!canVote || named) null else ({ side ->
                 val n = if (side == 'A') game.anonA else game.anonB
                 if (n > 0) Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -284,7 +284,7 @@ fun GuessScreen(game: Game) {
                     val right = game.votes.count { it.value == s }
                     LaunchedEffect(Unit) { fx?.play(if (right == 0) Fx.CERO else Fx.DIANA, 0.7f) }
                     TurnBanner(badge(game.chooser), color(game.chooser), "${game.chooser} escogió")
-                    Halves(game.optionA(), game.optionB(), Modifier.weight(1f).fillMaxWidth(), look = if (s == 'A') -1f else 1f, wow = right == 0, dim = if (s == 'A') 'B' else 'A')
+                    Halves(game.optionA(), game.optionB(), Modifier.weight(1f).fillMaxWidth(), look = if (s == 'A') -1f else 1f, wow = right == 0, dim = if (s == 'A') 'B' else 'A', small = true)
                     Spacer(Modifier.height(10.dp))
                     VoteChips(game.guessers(), game.votes, hidden = false, correct = s) {}
                     Text(
@@ -338,7 +338,7 @@ fun SummaryScreen(game: Game) {
     Page("Resumen", { game.screen = Screen.PLAY }, bottom = {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GhostButton("Inicio", "inicio", Modifier.weight(1f)) { game.quit() }
-            BigButton("Seguir jugando", "seguir-jugando", Modifier.weight(1.5f)) { game.screen = Screen.PLAY }
+            BigButton("Seguir", "seguir-jugando", Modifier.weight(1.5f)) { game.screen = Screen.PLAY }
         }
     }) {
         if (game.mode == Mode.ADIVINA) {

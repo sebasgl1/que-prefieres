@@ -50,6 +50,9 @@ fun PlayHeader(text: String, onQuit: () -> Unit, undo: (() -> Unit)? = null) {
     }
 }
 
+/** Las palabras largas (Improvisación) van más pequeñas para que no se partan, ni con letra grande. */
+private fun traitSize(t: String) = if (t.length > 10) 28 else 42
+
 /** Quién tiene el celular. */
 @Composable
 fun TurnBanner(label: String, color: Int, text: String) {
@@ -89,7 +92,7 @@ private fun BetTurn(game: Game, m: PMatch) {
         PlayHeader("Apuesta ${minOf(picks.size + 1, m.bets.size)} de ${m.bets.size}", { game.askQuit = true }, if (picks.isEmpty()) null else ({ picks = picks.dropLast(1) }))
         Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(if (b.high) ColorA else ColorB, RoundedCornerShape(24.dp)).padding(20.dp)) {
             Text("¿Quién va a sacar más", fontSize = 18.sp, color = DeepInk)
-            Text("${b.title.lowercase()}?", fontSize = 40.sp, lineHeight = 44.sp, fontFamily = Display, color = DeepInk, modifier = Modifier.testTag("apuesta"))
+            Text("${b.title.lowercase()}?", fontSize = traitSize(b.title).sp, lineHeight = (traitSize(b.title) + 4).sp, fontFamily = Display, color = DeepInk, modifier = Modifier.testTag("apuesta"))
             Text(b.trait.help(b.high), fontSize = 16.sp, color = DeepInk, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(12.dp))
@@ -176,9 +179,9 @@ fun RevealScreen(game: Game) {
             look = if (!done || tops * 2 == m.size) null else if (tops * 2 > m.size) -1f else 1f, wow = done && (tops == 0 || tops == m.size), small = true,
         ) { side ->
             val here = order.take(shown).filter { isTop(it) == (side == 'A') }
-            Text("${here.size}", fontSize = 56.sp, lineHeight = 60.sp, fontFamily = Display, color = DeepInk, modifier = Modifier.testTag("van-$side"))
+            Text("${here.size}", fontSize = (if (m.size > 6) 38 else 56).sp, lineHeight = (if (m.size > 6) 42 else 60).sp, fontFamily = Display, color = DeepInk, modifier = Modifier.testTag("van-$side"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                here.forEach { Badge(badges[it], m.players[it].color, 38) }
+                here.forEach { Badge(badges[it], m.players[it].color, if (m.size > 6) 30 else 38) }
             }
         }
         val lone = m.players.indices.filter { isTop(it) == (tops == 1) }
@@ -186,7 +189,7 @@ fun RevealScreen(game: Game) {
             when {
                 !done -> ""
                 tops == 0 || tops == m.size -> "¡Todos iguales!"
-                tops == 1 || tops == m.size - 1 -> "${m.players[lone.single()].name} contra el mundo"
+                tops == 1 || tops == m.size - 1 -> "${m.players[lone.single()].name} contra todos"
                 tops * 2 == m.size -> "Mitad y mitad"
                 else -> "¿Quién lo explica?"
             },
@@ -232,7 +235,7 @@ private fun AwardPage(game: Game, m: PMatch, n: Int) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("¿Quién sacó más", fontSize = 19.sp, color = DeepInk)
-            Text("${b.title.lowercase()}?", fontSize = 44.sp, lineHeight = 48.sp, fontFamily = Display, color = DeepInk, textAlign = TextAlign.Center)
+            Text("${b.title.lowercase()}?", fontSize = traitSize(b.title).sp, lineHeight = (traitSize(b.title) + 4).sp, fontFamily = Display, color = DeepInk, textAlign = TextAlign.Center)
             Text(b.trait.help(b.high), fontSize = 16.sp, color = DeepInk, textAlign = TextAlign.Center)
             Spacer(Modifier.height(26.dp))
             if (!open) Duda(Modifier.size(130.dp))

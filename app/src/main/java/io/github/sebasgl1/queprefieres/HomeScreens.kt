@@ -141,8 +141,8 @@ fun GroupScreen(game: Game) {
     Page(g.name, { game.screen = Screen.HOME }, bottom = {
         if (missing > 0) Soft(if (missing == 1) "Falta 1 persona para empezar." else "Faltan $missing personas para empezar.", Modifier.fillMaxWidth().padding(bottom = 8.dp), TextAlign.Center)
         Row {
-            Chip("Normal, 15 preguntas", perTrait == PMatch.FULL, "larga", Modifier.weight(1.25f)) { perTrait = PMatch.FULL }
-            Chip("Corta, 10", perTrait == PMatch.SHORT, "corta", Modifier.weight(1f)) { perTrait = PMatch.SHORT }
+            Chip("15 preguntas", perTrait == PMatch.FULL, "larga", Modifier.weight(1f)) { perTrait = PMatch.FULL }
+            Chip("10 preguntas", perTrait == PMatch.SHORT, "corta", Modifier.weight(1f)) { perTrait = PMatch.SHORT }
         }
         BigButton(if (missing > 0) "Jugar" else "Jugar con ${on + pending}", "start", enabled = missing <= 0) {
             if (game.match?.applied == false) replacing = true else start()
@@ -163,7 +163,7 @@ fun GroupScreen(game: Game) {
                     Badge(badges[i], m.color, 38)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(m.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (m.on) Ink else InkSoft)
-                        Soft(if (m.games == 0) "Sin perfil todavía" else "${m.tally.type}, ${m.tally.sign.title}", size = 13)
+                        Soft(if (m.games == 0) "Sin perfil" else "${m.tally.type}, ${m.tally.sign.title}", size = 13)
                     }
                     IconAction(R.drawable.i_subir, "Subir a ${m.name}", "subir-$i", enabled = i > 0) { game.moveUp(m.id) }
                     Switch(m.on, { game.toggleMember(m.id) }, Modifier.semantics { contentDescription = "${m.name} juega hoy" }.testTag("juega-${m.name}"))
@@ -286,7 +286,7 @@ fun CardScreen(game: Game) {
             }
             Card(Modifier.padding(top = 10.dp)) { Trait.entries.forEach { TraitBar(it, t.level(it)) } }
             Card(Modifier.padding(top = 10.dp)) {
-                Fact(signIcon(t.sign), "Estilo ${t.sign.title}", bornLine(m), t.sign.text)
+                Fact(signIcon(t.sign), bornLine(m), t.sign.title, t.sign.text)
                 t.value?.let { Fact(R.drawable.i_corazon, "Lo que mueve a ${m.name}", it.title, "Lo que más escoge cuando le toca elegir") }
                 m.seenAs()?.let { (tr, high, n) ->
                     val agrees = t.high(tr) == high
@@ -311,9 +311,9 @@ fun CardScreen(game: Game) {
 }
 
 fun bornLine(m: Member): String = when (m.born) {
-    null -> "Según sus respuestas"
-    m.tally.sign -> "Y nació ${m.tally.sign.title}: los astros van ganando"
-    else -> "Aunque nació ${m.born?.title}"
+    null -> "Responde al estilo"
+    m.tally.sign -> "Nació ${m.tally.sign.title} y responde como"
+    else -> "Nació ${m.born?.title}, pero responde como"
 }
 
 @Composable

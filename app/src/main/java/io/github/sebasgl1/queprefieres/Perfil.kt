@@ -12,7 +12,7 @@ import kotlin.random.Random
  */
 enum class Trait(val hi: String, val lo: String, val hiHelp: String, val loHelp: String) {
     E("Fiesta", "Bajo perfil", "Se lanza y le habla a todo el mundo", "Prefiere poquitos y buenos"),
-    O("Aventura", "A la segura", "Se le mide a lo desconocido", "Se queda con lo que ya funciona"),
+    O("Aventura", "Cautela", "Se le mide a lo desconocido", "Se queda con lo que ya funciona"),
     A("Corazón", "Cabeza", "Decide pensando en los demás", "Decide con argumentos"),
     C("Plan", "Improvisación", "Tiene todo organizado", "Resuelve sobre la marcha"),
     N("Intensidad", "Relajo", "Siente todo al doble", "Deja que las cosas pasen");

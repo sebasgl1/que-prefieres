@@ -108,9 +108,11 @@ fun cardImage(ctx: Context, m: Member): Bitmap {
         if (abs(v) > 0.02f) line(mid, px, if (v > 0) ColorA.toArgb() else ColorB.toArgb())
         c.drawCircle(px, cy, 24f, pen.fill(INK))
     }
-    c.duda(100f, h - 70f, 70f, pen)
-    c.drawText("¿Qué prefieres?", 155f, h - 55f, pen.text(46f))
-    return bmp
+    y += 530f
+    c.duda(100f, y, 70f, pen)
+    c.drawText("¿Qué prefieres?", 155f, y + 15f, pen.text(46f))
+    // El alto depende de cuántas líneas ocupen el título y el texto
+    return Bitmap.createBitmap(bmp, 0, 0, W, minOf(h, (y + 85f).toInt()))
 }
 
 private fun send(ctx: Context, bmp: Bitmap, name: String, text: String?) {
