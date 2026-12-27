@@ -1,9 +1,13 @@
 name: Compilar APK
 
+# Solo a mano (pestaña Actions > Run workflow): subir código no compila nada.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      solo_pruebas:
+        description: Solo probar, sin publicar versión
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -44,7 +48,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            ./gradlew connectedDebugAndroidTest --stacktrace
+            adb logcat -G 16M
+            ./gradlew connectedDebugAndroidTest --stacktrace || (adb logcat -d -v raw -s FOTO:I | sed "s/^/FOTO>/"; adb logcat -d -b crash; adb logcat -d -t 400 | grep -iE "AndroidRuntime|queprefieres|TestRunner|FATAL" | tail -150; exit 1)
+            adb logcat -d -v raw -s FOTO:I | sed "s/^/FOTO>/"
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell am start -W -n io.github.sebasgl1.queprefieres/.MainActivity
             sleep 3
@@ -57,6 +63,7 @@ jobs:
             echo "Sin cierres de la app"
 
       - name: Preparar APK para descargar
+        if: ${{ !inputs.solo_pruebas }}
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -64,9 +71,11 @@ jobs:
           ls -la que-prefieres.apk
 
       - uses: softprops/action-gh-release@v2
+        if: ${{ !inputs.solo_pruebas }}
         with:
           tag_name: v${{ env.VERSION }}
           name: ¿Qué prefieres? ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           files: que-prefieres.apk
+          body_path: NOVEDADES.md
           make_latest: true

@@ -5,10 +5,8 @@ import kotlin.math.abs
 
 const val MIAS = "Mis preguntas"
 
-val CATEGORY_EMOJI = mapOf(
-    "Divertidas" to "😂", "Difíciles" to "🤯", "Asquerosas" to "🤢", "Superpoderes" to "🦸",
-    "Plata y trabajo" to "💸", "Comida" to "🍕", "Tecnología" to "📱", "Colombianas" to "🇨🇴",
-    "Picante" to "🌶️", MIAS to "✍️",
+val CATEGORIES = setOf(
+    "Divertidas", "Difíciles", "Asquerosas", "Superpoderes", "Plata y trabajo", "Comida", "Tecnología", "Colombianas", "Picante", MIAS,
 )
 
 data class PairStat(val p1: String, val p2: String, val pct: Int, val n: Int)
@@ -75,12 +73,6 @@ object Stats {
         val least = players.filter { (turns[it] ?: 0) == min }
         val cands = least.filter { it != last }.ifEmpty { least }
         return cands[rng.nextInt(cands.size)]
-    }
-
-    /** "¿Qué elegiría…?": +1 a quien acierta. Si nadie acierta, +2 a quien eligió. */
-    fun guessPoints(votes: Map<String, Char>, secret: Char, chooser: String): Map<String, Int> {
-        val right = votes.filter { it.value == secret }.keys
-        return if (right.isEmpty() && votes.isNotEmpty()) mapOf(chooser to 2) else right.associateWith { 1 }
     }
 
     /**

@@ -14,7 +14,7 @@ class QuestionsTest {
         val cats = (0 until qs.length()).map { qs.getJSONObject(it).getString("categoria") }.groupingBy { it }.eachCount()
         assertTrue(cats.size >= 9)
         cats.forEach { (c, n) -> assertTrue("$c tiene $n", n >= 20) }
-        assertTrue(CATEGORY_EMOJI.keys.containsAll(cats.keys))
+        assertTrue(CATEGORIES.containsAll(cats.keys))
     }
 
     @Test fun ningunaOpcionSeRepite() {

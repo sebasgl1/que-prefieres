@@ -61,12 +61,6 @@ class StatsTest {
         players.forEach { assertEquals(10, turns[it]) }
     }
 
-    @Test fun puntosDeAdivinar() {
-        assertEquals(mapOf("Beto" to 1), Stats.guessPoints(mapOf("Beto" to 'A', "Caro" to 'B'), 'A', "Ana"))
-        assertEquals(mapOf("Ana" to 2), Stats.guessPoints(mapOf("Beto" to 'B', "Caro" to 'B'), 'A', "Ana"))
-        assertTrue(Stats.guessPoints(emptyMap(), 'A', "Ana").isEmpty())
-    }
-
     @Test fun historialNoCuentaDosVeces() {
         // Primera vez en la partida: se suma
         val first = Stats.mergeHistory(10 to 5, null, 3 to 1)

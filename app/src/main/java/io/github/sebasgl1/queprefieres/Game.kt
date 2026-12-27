@@ -18,17 +18,17 @@ data class QuestionStat(val q: Question, val a: Int, val b: Int)
 
 enum class Mode { VOTACION, ADIVINA }
 
-/** Fases del modo "¿Qué elegiría…?". */
+/** Fases del modo "¿Qué elegiría…?": en GUESS el celular pasa por cada uno de los que adivinan. */
 enum class Phase { PASS, SECRET, GUESS, REVEAL }
 
-sealed class Screen {
-    data object Home : Screen()
-    data object Players : Screen()
-    data object Categories : Screen()
-    data object Custom : Screen()
-    data object Insights : Screen()
-    data object Play : Screen()
-    data object Summary : Screen()
+enum class Screen {
+    HOME, HOWTO, SETTINGS, GROUPS, GROUP, CARD,
+    /** Modo rápido: ajustes, mis preguntas, las más reñidas, partida y resumen. */
+    QUICK, CUSTOM, INSIGHTS, PLAY, SUMMARY,
+    /** Perfiles del parche: apuestas, respuestas, resultado de cada pregunta, premios y final. */
+    BETS, ANSWER, REVEAL, AWARDS, END;
+
+    val playing get() = this == PLAY || this == SUMMARY || this >= BETS
 }
 
 class Game(context: Context) {
@@ -44,9 +44,29 @@ class Game(context: Context) {
         addAll(Stats.enabledOnLoad(categories, saved, known))
     }
     var voting by mutableStateOf(prefs.getBoolean("voting", true))
-    val players = mutableStateListOf<String>().apply {
-        addAll((prefs.getString("players", "") ?: "").split("\n").filter { it.isNotBlank() })
-    }
+    /** En el modo rápido, votar con los nombres del grupo elegido (si no, la votación es anónima). */
+    var withNames by mutableStateOf(prefs.getBoolean("withNames", true))
+    var sound by mutableStateOf(prefs.getBoolean("sound", true))
+    var look by mutableStateOf(runCatching { LookMode.valueOf(prefs.getString("look", "")!!) }.getOrDefault(LookMode.AUTO))
+
+    // ---------- Grupos y perfiles ----------
+    val bank: List<PQuestion> = Store.bank(context.assets.open("perfil.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+    var groups by mutableStateOf(loadGroups())
+        private set
+    var groupId by mutableStateOf(prefs.getString("group", null) ?: groups.firstOrNull()?.id)
+        private set
+    val group: Group? get() = groups.firstOrNull { it.id == groupId } ?: groups.firstOrNull()
+    /** La partida de perfiles en curso o recién terminada. */
+    var match by mutableStateOf<PMatch?>(null)
+        private set
+    /** Cuál de los premios va en pantalla. */
+    var award by mutableIntStateOf(0)
+    /** De quién es la ficha que se está viendo, y a dónde se vuelve. */
+    var cardOf by mutableStateOf("")
+    var cardFrom by mutableStateOf(Screen.GROUP)
+
+    /** Los que juegan en el modo rápido: quedan fijos al empezar la partida. */
+    val players = mutableStateListOf<String>()
 
     // Favoritas e historial de votos (se guardan en el celular)
     val favs = mutableStateListOf<String>().apply {
@@ -61,7 +81,7 @@ class Game(context: Context) {
     /** Votos de partidas anteriores para la pregunta actual (en el orden A/B de la pantalla). */
     var prevHist by mutableStateOf<Pair<Int, Int>?>(null)
 
-    var screen by mutableStateOf<Screen>(Screen.Home)
+    var screen by mutableStateOf(Screen.HOME)
     var mode by mutableStateOf(Mode.VOTACION)
     var askQuit by mutableStateOf(false)
 
@@ -82,13 +102,15 @@ class Game(context: Context) {
     var chooser by mutableStateOf("")
     var secret by mutableStateOf<Char?>(null)
     var phase by mutableStateOf(Phase.PASS)
-    val scores = mutableStateMapOf<String, Int>()
+    /** Quién está adivinando ahora. */
+    val guesser get() = guessers().firstOrNull { it !in votes }
     private val chooserTurns = mutableMapOf<String, Int>()
     private val guessLog = mutableListOf<Triple<String, String, Boolean>>() // adivino, elector, acertó
 
     init {
         migrateIds()
         restoreState()
+        restoreMatch()
     }
 
     /**
@@ -112,6 +134,8 @@ class Game(context: Context) {
     }
 
     val named get() = players.size >= 2
+    /** Los nombres con los que se jugaría ahora el modo rápido. */
+    val quickNames get() = group?.active?.map { it.name } ?: emptyList()
     private val namedVotes get() = mode == Mode.ADIVINA || named
 
     fun all(): List<Question> = builtIn + custom
@@ -141,13 +165,159 @@ class Game(context: Context) {
 
     fun changeBigText(v: Boolean) { bigText = v; save() }
 
-    fun addPlayer(raw: String): Boolean {
-        val n = raw.trim().replace("\n", " ")
-        if (n.isEmpty() || players.any { it.equals(n, ignoreCase = true) }) return false
-        players.add(n); save(); return true
+    fun changeWithNames(v: Boolean) { withNames = v; save() }
+    fun changeSound(v: Boolean) { sound = v; save() }
+    fun changeLook(v: LookMode) { look = v; save() }
+
+    // ---------- Grupos ----------
+
+    private fun loadGroups(): List<Group> {
+        prefs.getString("groups", null)?.let { raw -> runCatching { return Store.groups(raw) } }
+        // Antes había una sola lista de jugadores: se vuelve el primer grupo
+        val old = (prefs.getString("players", "") ?: "").split("\n").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(Group.MAX)
+        return if (old.isEmpty()) emptyList() else listOf(Group("g0", "Mi parche", old.mapIndexed { i, n -> Member("m$i", n, i) }))
     }
 
-    fun removePlayer(n: String) { players.remove(n); save() }
+    private fun saveGroups(l: List<Group>) {
+        groups = l
+        prefs.edit().putString("groups", Store.groups(l)).putString("group", groupId).apply()
+    }
+
+    private fun update(g: Group) = saveGroups(groups.map { if (it.id == g.id) g else it })
+    private fun newId(p: String) = p + System.currentTimeMillis().toString(36) + rng.nextInt(1000)
+
+    fun select(id: String) { groupId = id; prefs.edit().putString("group", id).apply() }
+
+    fun addGroup(raw: String): Boolean {
+        val n = clean(raw, 24)
+        if (n.isEmpty() || groups.any { it.name.equals(n, ignoreCase = true) }) return false
+        val g = Group(newId("g"), n)
+        groupId = g.id
+        saveGroups(groups + g)
+        return true
+    }
+
+    fun renameGroup(raw: String) {
+        val n = clean(raw, 24); val g = group ?: return
+        if (n.isNotEmpty() && groups.none { it.id != g.id && it.name.equals(n, ignoreCase = true) }) update(g.copy(name = n))
+    }
+
+    fun removeGroup(id: String) {
+        if (match?.groupId == id) dropMatch()
+        val left = groups.filter { it.id != id }
+        groupId = left.firstOrNull()?.id
+        saveGroups(left)
+    }
+
+    fun canAdd(raw: String) = group?.let { it.members.size < Group.MAX && clean(raw, 14).isNotEmpty() && !it.hasName(clean(raw, 14)) } == true
+
+    fun addMember(raw: String): Boolean {
+        val g = group ?: return false
+        if (!canAdd(raw)) return false
+        update(g.copy(members = g.members + Member(newId("m"), clean(raw, 14), g.freeColor())))
+        return true
+    }
+
+    fun member(id: String) = group?.members?.firstOrNull { it.id == id }
+    private fun edit(id: String, f: (Member) -> Member) { group?.let { g -> update(g.copy(members = g.members.map { if (it.id == id) f(it) else it })) } }
+    fun toggleMember(id: String) = edit(id) { it.copy(on = !it.on) }
+
+    /** Sube a la persona un puesto, para que el celular pase en el orden en que están sentados. */
+    fun moveUp(id: String) {
+        val g = group ?: return
+        val i = g.members.indexOfFirst { it.id == id }
+        if (i > 0) update(g.copy(members = g.members.toMutableList().apply { add(i - 1, removeAt(i)) }))
+    }
+
+    fun setBorn(id: String, s: Sign?) = edit(id) { it.copy(born = s) }
+
+    fun renameMember(id: String, raw: String): Boolean {
+        val n = clean(raw, 14)
+        if (n.isEmpty() || group?.hasName(n, except = id) != false) return false
+        edit(id) { it.copy(name = n) }
+        return true
+    }
+
+    fun removeMember(id: String) { group?.let { g -> update(g.copy(members = g.members.filter { it.id != id }, pairs = g.pairs.filterKeys { id !in it.split("|") })) } }
+
+    private fun clean(s: String, max: Int) = s.trim().replace(Regex("\\s+"), " ").take(max).trim()
+
+    // ---------- Partida de perfiles ----------
+
+    val canStartProfiles get() = (group?.active?.size ?: 0) >= PMatch.MIN
+    /** Hay una partida a medias (o terminada, con los resultados sin cerrar). */
+    val canResume get() = match != null
+
+    fun startProfiles(perTrait: Int) {
+        val g = group ?: return
+        if (!canStartProfiles) return
+        award = 0
+        keep(PMatch.create(g, bank, perTrait))
+        screen = Screen.BETS
+    }
+
+    private fun keep(m: PMatch) {
+        match = m
+        prefs.edit().putString("match", Store.match(m)).apply()
+    }
+
+    private fun dropMatch() {
+        match = null
+        prefs.edit().remove("match").apply()
+    }
+
+    fun resumeProfiles() {
+        val m = match ?: return
+        select(m.groupId)
+        screen = when {
+            m.betting -> Screen.BETS
+            m.applied -> Screen.END
+            m.complete -> Screen.REVEAL
+            else -> Screen.ANSWER
+        }
+    }
+
+    fun placeBets(p: List<Int>) {
+        val m = match?.bet(p) ?: return
+        keep(m)
+        if (!m.betting) screen = Screen.ANSWER
+    }
+
+    fun answer(high: Boolean) {
+        val m = match?.answer(high) ?: return
+        keep(m)
+        if (m.complete) screen = Screen.REVEAL
+    }
+
+    fun undoAnswer() { match?.let { if (it.canUndo) keep(it.undo()) } }
+
+    fun nextQuestion() {
+        val m = match ?: return
+        if (!m.complete) return
+        if (!m.last) { keep(m.next()); screen = Screen.ANSWER; return }
+        // Terminó: se suma a los perfiles una sola vez
+        if (!m.applied) {
+            groups.firstOrNull { it.id == m.groupId }?.let { update(m.applyTo(it)) }
+            keep(m.copy(applied = true))
+        }
+        award = 0
+        screen = if (m.valid.isEmpty()) Screen.END else Screen.AWARDS
+    }
+
+    fun nextAward() { val m = match ?: return; if (award + 1 < m.valid.size) award++ else screen = Screen.END }
+
+    fun pauseProfiles() { askQuit = false; screen = Screen.HOME }
+    fun quitProfiles() { askQuit = false; dropMatch(); screen = Screen.HOME }
+
+    fun openCard(id: String, from: Screen) { cardOf = id; cardFrom = from; screen = Screen.CARD }
+
+    private fun restoreMatch() {
+        val raw = prefs.getString("match", null) ?: return
+        val m = runCatching { Store.match(raw, bank) }.getOrNull()
+        if (m == null || groups.none { it.id == m.groupId }) dropMatch() else match = m
+    }
+
+    // ---------- Favoritas ----------
 
     fun isFav() = current?.id in favs
 
@@ -167,29 +337,32 @@ class Game(context: Context) {
             .putBoolean("voting", voting)
             .putBoolean("avoidLopsided", avoidLopsided)
             .putBoolean("bigText", bigText)
-            .putString("players", players.joinToString("\n"))
+            .putBoolean("withNames", withNames)
+            .putBoolean("sound", sound)
+            .putString("look", look.name)
             .apply()
     }
 
     // ---------- Partida ----------
 
-    fun canStart(m: Mode) = poolSize() > 0 && (m == Mode.VOTACION || players.size >= 3)
+    fun canStart(m: Mode) = poolSize() > 0 && (m == Mode.VOTACION || quickNames.size >= 3)
 
     fun startPlaying(m: Mode): Boolean {
         if (!canStart(m)) return false
         mode = m
+        players.clear()
+        if (m == Mode.ADIVINA || (withNames && voting && quickNames.size >= 2)) players.addAll(quickNames)
         backStack.clear(); rounds.clear(); guessLog.clear(); chooserTurns.clear(); sessionHist.clear()
-        scores.clear(); players.forEach { scores[it] = 0 }
         played = 0; current = null; chooser = ""
         next()
-        screen = Screen.Play
+        screen = Screen.PLAY
         return true
     }
 
     /** Sale de la partida y descarta sus puntajes y estadísticas. */
     fun quit() {
         askQuit = false
-        screen = Screen.Home
+        screen = Screen.HOME
     }
 
     /** Siguiente pregunta: no repite hasta agotar las de las categorías elegidas. */
@@ -276,16 +449,22 @@ class Game(context: Context) {
 
     fun guessers() = players.filter { it != chooser }
 
-    /** Revela la elección. Acierto = +1. Si nadie acierta, el que eligió gana +2. */
-    fun revealGuess() {
-        val s = secret ?: return
+    /** Guarda lo que cree quien está adivinando. Cuando falta el último, se revela. */
+    fun guess(c: Char) {
+        val g = guesser ?: return
         if (phase != Phase.GUESS) return
-        Stats.guessPoints(votes.toMap(), s, chooser).forEach { (p, pts) -> scores[p] = (scores[p] ?: 0) + pts }
-        votes.forEach { (p, v) -> guessLog.add(Triple(p, chooser, v == s)) }
-        phase = Phase.REVEAL
+        votes[g] = c
+        if (guesser == null) {
+            votes.forEach { (p, v) -> guessLog.add(Triple(p, chooser, v == secret)) }
+            phase = Phase.REVEAL
+        }
     }
 
-    fun nobodyGuessed() = secret != null && votes.isNotEmpty() && votes.none { it.value == secret }
+    /** Aciertos de cada uno sobre las veces que le tocó adivinar, del mejor al peor. */
+    fun guessHits(): List<Triple<String, Int, Int>> = players.map { p ->
+        val mine = guessLog.filter { it.first == p }
+        Triple(p, mine.count { it.third }, mine.size)
+    }.sortedByDescending { if (it.third == 0) -1f else it.second.toFloat() / it.third }
 
     // ---------- Estadísticas ----------
 
@@ -353,7 +532,7 @@ class Game(context: Context) {
     /** Guarda la partida en curso para retomarla si Android cierra la app. */
     fun saveState() {
         val q = current
-        if ((screen != Screen.Play && screen != Screen.Summary) || q == null) {
+        if ((screen != Screen.PLAY && screen != Screen.SUMMARY) || q == null) {
             prefs.edit().remove("state").apply()
             return
         }
@@ -366,9 +545,7 @@ class Game(context: Context) {
         rounds.forEach { (k, v) -> rs.put(k, votesJson(v)) }
         o.put("rounds", rs)
         o.put("chooser", chooser).put("secret", secret?.toString() ?: "").put("phase", phase.name)
-        val sc = JSONObject()
-        scores.forEach { (k, v) -> sc.put(k, v) }
-        o.put("scores", sc)
+        o.put("players", JSONArray(players.toList()))
         val tu = JSONObject()
         chooserTurns.forEach { (k, v) -> tu.put(k, v) }
         o.put("turns", tu)
@@ -404,7 +581,10 @@ class Game(context: Context) {
             }
             val m = Mode.valueOf(o.getString("mode"))
             val q = all().firstOrNull { it.id == o.getString("qid") }
+            val names = o.getJSONArray("players")   // las partidas de versiones viejas no lo traen y se descartan
+            players.addAll((0 until names.length()).map { names.getString(it) })
             if (q == null || (m == Mode.ADIVINA && players.size < 3)) {
+                players.clear()
                 prefs.edit().remove("state").apply()
                 return
             }
@@ -417,9 +597,6 @@ class Game(context: Context) {
             votes.putAll(votesFrom(o.getJSONObject("votes")))
             val rs = o.getJSONObject("rounds")
             for (k in rs.keys()) rounds[k] = votesFrom(rs.getJSONObject(k))
-            val sc = o.getJSONObject("scores")
-            for (k in sc.keys()) scores[k] = sc.getInt(k)
-            players.forEach { if (it !in scores) scores[it] = 0 }
             val tu = o.getJSONObject("turns")
             for (k in tu.keys()) chooserTurns[k] = tu.getInt(k)
             val gl = o.getJSONArray("guess")
@@ -437,7 +614,7 @@ class Game(context: Context) {
                 phase = if (ph == Phase.SECRET || secret == null) Phase.PASS else ph
                 if (phase == Phase.PASS) { secret = null; votes.clear() }
             }
-            screen = Screen.Play
+            screen = Screen.PLAY
         } catch (e: Exception) {
             prefs.edit().remove("state").apply()
         }
