@@ -176,6 +176,15 @@ class FlowTest {
         }
     }
 
+    /** El botón responde de verdad: hay internet en el emulador y ya existen versiones publicadas. */
+    @Test fun buscarActualizacion() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            tap("update-check")
+            rule.waitUntil(40000) { listOf("Estás al día", "Algo falló").any { t -> rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty() } }
+            photo("40-actualizar")
+        }
+    }
+
     @Test fun queElegiria() {
         prefs.edit().putString("players", "Ana\nBeto\nCaro").commit()
         ActivityScenario.launch(MainActivity::class.java).use {

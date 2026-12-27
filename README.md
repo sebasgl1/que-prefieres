@@ -16,7 +16,7 @@ Juego de grupo para Android, en español, para jugar sin internet con un solo ce
 | Signo | El signo cuya fama se parece más a los cinco rasgos, sin mirar la fecha de nacimiento |
 | Lo que mueve a la persona | Los cuatro grupos de valores de Schwartz: novedad, tranquilidad, logro y gente |
 
-Los perfiles suman todas las partidas y son provisionales hasta la tercera. Es un juego, no un test psicológico. Todo se guarda solo en el celular.
+Los perfiles suman todas las partidas y son provisionales hasta la tercera. Es un juego, no un test psicológico. Todo se guarda solo en el celular. El internet se usa únicamente al tocar "Buscar actualización".
 
 Si dos personas empatan en un rasgo, gana quien dio las respuestas menos comunes del grupo. Si todos quedan iguales, esa apuesta no cuenta.
 

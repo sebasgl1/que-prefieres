@@ -1,6 +1,2 @@
-- **Perfiles del parche:** grupos guardados, apuestas en secreto y una ficha por persona con cinco rasgos, tipo de cuatro letras, signo y lo que más la mueve.
-- Enciendan o apaguen a quien no juega hoy; su perfil lo espera. Con cada partida se afina.
-- 45 preguntas nuevas hechas para los perfiles (tres partidas sin repetir).
-- Imagen nueva: dos mitades, letra propia, íconos dibujados, modo día y noche, y sonidos.
-- "¿Qué elegiría…?" ahora se adivina en secreto y cuenta aciertos en vez de puntos.
-- La lista de jugadores que ya tenían se convierte en su primer grupo.
+- **Buscar actualización:** botón en el inicio que descarga solo lo que cambió y abre el instalador. Esta versión se instala a mano; las próximas, desde la app.
+- La votación con nombres ya no corta textos en pantallas pequeñas.

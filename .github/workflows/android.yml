@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # para comparar con las versiones anteriores
 
       - uses: actions/setup-java@v5
         with:
@@ -70,12 +72,21 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk que-prefieres.apk
           ls -la que-prefieres.apk
 
+      # Parches para que la app se actualice descargando solo lo que cambió
+      - name: Parches de actualización
+        if: ${{ !inputs.solo_pruebas }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet bsdiff4
+          python3 .github/scripts/make_update.py
+
       - uses: softprops/action-gh-release@v2
         if: ${{ !inputs.solo_pruebas }}
         with:
           tag_name: v${{ env.VERSION }}
           name: ¿Qué prefieres? ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          files: que-prefieres.apk
+          files: ${{ env.UPDATE_FILES }}
           body_path: NOVEDADES.md
           make_latest: true

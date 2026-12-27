@@ -199,7 +199,8 @@ fun PlayScreen(game: Game) {
             extra = if (!showResult) null else ({ side ->
                 val n = if (side == 'A') a else b
                 Text("${if (total == 0) 0 else Math.round(n * 100f / total)} %", fontSize = 48.sp, lineHeight = 54.sp, fontFamily = Display, color = DeepInk)
-                Text(plural(n, "voto", "votos"), color = DeepInk)
+                // Con nombres ya se ve abajo quién votó por cada lado
+                if (!named) Text(plural(n, "voto", "votos"), color = DeepInk)
             }),
         )
         Spacer(Modifier.height(10.dp))

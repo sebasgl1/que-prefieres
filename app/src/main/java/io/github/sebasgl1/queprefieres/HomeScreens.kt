@@ -56,6 +56,7 @@ fun HomeScreen(game: Game) {
             TextButton(onClick = { game.screen = Screen.HOWTO }, modifier = Modifier.testTag("howto")) { Text("Cómo se juega", color = InkSoft) }
             TextButton(onClick = { game.screen = Screen.SETTINGS }, modifier = Modifier.testTag("settings")) { Text("Ajustes", color = InkSoft) }
         }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { UpdateButton() }
     }
 }
 
